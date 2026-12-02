@@ -9320,7 +9320,7 @@ body.radio-mode .main-content {
 <script>
 /* ONU ADD · VSOL GPON shortcuts
    1) VSOL select korle Bandwidth auto 210 / 210 Mbps hoy (onno OLT-te age-er moto 256 thake)
-   2) VSOL-e VLAN 1 e jeta lekha hoy seta Line Profile ID te boshe jay, ar Line Profile ID te jeta lekha hoy seta VLAN 1 e boshe jay */
+   2) VSOL-e Line Profile ID te jeta lekha hoy seta VLAN 1 e boshe jay; VLAN 1 abar alada edit kora jay (Line Profile ID change hoy na) */
 (function () {
     var olt = document.getElementById('olt-type');
     var bw  = document.getElementById('bandwidth');
@@ -9340,7 +9340,7 @@ body.radio-mode .main-content {
     });
     bw.addEventListener('change', function () { bwAuto = false; });   // user nijer pochondo dile ar auto na
 
-    v1.addEventListener('input', function () { if (isVsol()) lp.value = v1.value.replace(/[^0-9]/g, ''); });
+    /* Line Profile ID -> VLAN 1 (one-way). VLAN 1 pore alada kore edit korle Line Profile ID change hobe na. */
     lp.addEventListener('input', function () { if (isVsol()) v1.value = lp.value.replace(/[^0-9]/g, ''); });
 })();
 </script>
