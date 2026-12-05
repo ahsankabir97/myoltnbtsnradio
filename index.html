@@ -2800,6 +2800,7 @@ body:not(.show-epon) .docs-grp-epon { display: none !important; }
                         </div>
                         <div id="olt-mode-hint" class="olt-mode-hint" style="display:none"></div>
                         <div id="olt-bts-buttons" class="olt-bts-grid"></div>
+                        <div class="gcs-page-wrap"><button type="button" class="olt-bts-btn gcs-page-btn" onclick="gcsOpen()"><span class="material-icons">search</span><span><span class="obb-name">Search Command</span><span class="obb-count">All OLT commands</span></span></button></div>
                         <div id="olt-bts-detail" style="display:none">
                             <div class="olt-detail-head">
                                 <button type="button" class="olt-back-btn" onclick="backToOltBtsList()"><span class="material-icons">arrow_back</span> Back</button>
@@ -9331,8 +9332,9 @@ body.radio-mode .main-content {
     var isVsol = function () { return olt.value === 'vsol-gpon'; };
     var hasOpt = function (v) { return Array.prototype.some.call(bw.options, function (o) { return o.value === v; }); };
 
+    var auto210 = function () { return olt.value === 'vsol-gpon' || olt.value === 'cdata-gpon-8'; };   // VSOL + CData GPON 8-PON -> 210/210
     olt.addEventListener('change', function () {
-        if (isVsol()) {
+        if (auto210()) {
             if (hasOpt('210')) { bw.value = '210'; bwAuto = true; }
         } else if (bwAuto && bw.value === '210' && hasOpt('256')) {
             bw.value = '256'; bwAuto = false;  // VSOL theke sore gele age-er default
@@ -9430,6 +9432,245 @@ body.radio-mode .main-content {
     sync();
 })();
 </script>
+
+<style id="gcs-style">
+.gcs-wrap{padding:0 12px 12px;flex-shrink:0}
+.gcs-open-btn{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;cursor:pointer;color:#e6fbff;text-align:left;
+ background:linear-gradient(135deg,rgba(6,182,212,.28),rgba(16,185,129,.22));border:1px solid rgba(125,211,252,.35);box-shadow:0 2px 12px rgba(0,0,0,.25);transition:transform .2s,box-shadow .2s,background .2s}
+.gcs-open-btn:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(34,211,238,.3);background:linear-gradient(135deg,rgba(6,182,212,.4),rgba(16,185,129,.32))}
+.gcs-txt{display:flex;flex-direction:column;line-height:1.2}.gcs-txt b{font-size:.74em;letter-spacing:1.2px;font-weight:700}.gcs-txt small{font-size:.66em;opacity:.8}
+.gcs-ico{font-size:16px}
+@media(max-width:700px){.gcs-wrap{position:fixed;left:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));padding:0;z-index:900;width:auto}
+ .gcs-open-btn{width:46px;height:46px;padding:0;justify-content:center;border-radius:50%;background:linear-gradient(135deg,#0891b2,#059669)}.gcs-txt{display:none}}
+.gcs-ov{position:fixed;inset:0;z-index:100000;background:rgba(2,12,27,.72);backdrop-filter:blur(4px);display:none;align-items:flex-start;justify-content:center;padding:6vh 14px 14px}
+.gcs-ov.open{display:flex}
+.gcs-box{width:min(780px,100%);max-height:86vh;display:flex;flex-direction:column;background:#0b1f33;color:#e2f3f8;border:1px solid rgba(125,211,252,.3);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden;font-family:'Exo 2',system-ui,sans-serif}
+.gcs-head{display:flex;gap:10px;align-items:center;padding:14px;border-bottom:1px solid rgba(125,211,252,.18)}
+.gcs-head input{flex:1;min-width:0;padding:11px 14px;border-radius:10px;border:1px solid rgba(125,211,252,.35);background:#071626;color:#fff;font-size:15px;outline:none}
+.gcs-head input:focus{border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.18)}
+.gcs-x{border:0;background:rgba(255,255,255,.08);color:#fff;width:36px;height:36px;border-radius:9px;cursor:pointer;font-size:16px}
+.gcs-x:hover{background:rgba(239,68,68,.6)}
+.gcs-body{overflow:auto;padding:12px 14px 16px;flex:1}
+.gcs-info{font-size:.8em;opacity:.7;padding:6px 2px}
+.gcs-grp{border:1px solid rgba(125,211,252,.2);background:rgba(255,255,255,.04);border-radius:12px;margin-bottom:10px;padding:10px 12px}
+.gcs-lbl{font-weight:700;font-size:.95em;color:#7dd3fc;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gcs-cnt{font-size:.68em;background:#10b981;color:#04281d;border-radius:20px;padding:1px 8px;font-weight:700}
+.gcs-chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.gcs-chip{cursor:pointer;border:1px solid rgba(125,211,252,.35);background:rgba(125,211,252,.08);color:#d7f3fb;border-radius:20px;padding:5px 12px;font-size:.78em;transition:.15s}
+.gcs-chip:hover{background:rgba(125,211,252,.22)}
+.gcs-chip.on{background:linear-gradient(135deg,#0891b2,#059669);border-color:transparent;color:#fff;font-weight:700}
+.gcs-chip i{font-style:normal;opacity:.7;font-size:.9em}
+.gcs-code{margin-top:8px;background:#020a12;border:1px solid rgba(255,255,255,.1);border-radius:9px;padding:10px 12px;font-family:Consolas,'Courier New',monospace;font-size:.82em;color:#a7f3d0;white-space:pre-wrap;word-break:break-word;position:relative}
+.gcs-act{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.gcs-act button{cursor:pointer;border:1px solid rgba(125,211,252,.35);background:rgba(255,255,255,.07);color:#e2f3f8;border-radius:8px;padding:4px 11px;font-size:.75em}
+.gcs-act button:hover{background:rgba(34,211,238,.25)}
+.gcs-code mark,.gcs-lbl mark{background:#facc15;color:#111;border-radius:3px;padding:0 1px}
+.gcs-hint{display:none}
+</style>
+
+<div class="gcs-ov" id="gcs-ov" onclick="if(event.target===this)gcsClose()">
+ <div class="gcs-box" role="dialog" aria-label="Search commands">
+  <div class="gcs-head"><input type="text" id="gcs-input" placeholder="Command search korun... (e.g. reboot, optical, vlan)" autocomplete="off"><button class="gcs-x" onclick="gcsClose()" aria-label="Close">✕</button></div>
+  <div class="gcs-body" id="gcs-body"></div>
+ </div>
+</div>
+
+<script id="gcs-script">
+(function(){
+ var SECS=[
+  {id:'d_cdata_troubleshoot',olt:'CDATA GPON 16',kind:'Troubleshoot',q:'cdata gpon 16 troubleshoot',w:['cdata','gpon','16']},
+  {id:'d_cdata_installation',olt:'CDATA GPON 16',kind:'Installation',q:'cdata gpon 16 installation',w:['cdata','gpon','16']},
+  {id:'d_vsol_troubleshoot',olt:'VSOL / ATOP',kind:'Troubleshoot',q:'vsol troubleshoot',w:['vsol','atop','gpon']},
+  {id:'d_vsol_installation',olt:'VSOL / ATOP',kind:'Installation',q:'vsol installation',w:['vsol','atop','gpon']},
+  {id:'d_gpon8_troubleshoot',olt:'CDATA GPON 8',kind:'Troubleshoot',q:'cdata gpon 8 troubleshoot',w:['cdata','gpon','8']},
+  {id:'d_gpon8_installation',olt:'CDATA GPON 8',kind:'Installation',q:'cdata gpon 8 installation',w:['cdata','gpon','8']},
+  {id:'d_utstar_troubleshoot',olt:'EPON UTSTAR',kind:'Troubleshoot',q:'utstar troubleshoot',w:['utstar','utstarcom','epon']},
+  {id:'d_utstar_installation',olt:'EPON UTSTAR',kind:'Installation',q:'utstar installation',w:['utstar','utstarcom','epon']},
+  {id:'d_phyhome_troubleshoot',olt:'EPON PHYHOME',kind:'Troubleshoot',q:'phyhome troubleshoot',w:['phyhome','epon']},
+  {id:'d_phyhome_installation',olt:'EPON PHYHOME',kind:'Installation',q:'phyhome installation',w:['phyhome','epon']},
+  {id:'d_fhnet_troubleshoot',olt:'EPON FHNET',kind:'Troubleshoot',q:'fhnet troubleshoot',w:['fhnet','epon']},
+  {id:'d_fhnet_installation',olt:'EPON FHNET',kind:'Installation',q:'fhnet installation',w:['fhnet','epon']}];
+ var KIND={installation:'Installation',install:'Installation',installing:'Installation',setup:'Installation',
+  troubleshoot:'Troubleshoot',troubleshooting:'Troubleshoot',trouble:'Troubleshoot',ts:'Troubleshoot',problem:'Troubleshoot',problems:'Troubleshoot',issue:'Troubleshoot'};
+ var STRONG={cdata:1,vsol:1,atop:1,utstar:1,utstarcom:1,phyhome:1,fhnet:1};
+ var NUM={'16':1,'8':1}, GEN={gpon:1,epon:1}, IGN={olt:1,port:1,ports:1,pon:1,pons:1};
+ var NOISE={command:1,commands:1,cmd:1,all:1,full:1,process:1,script:1,scripts:1,of:1,for:1,the:1,and:1,a:1,er:1,jonno:1,dao:1,dekhao:1};
+ var $=function(id){return document.getElementById(id)};
+ var groups=[], timer=null;
+ function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+ function rx(w){return w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+ function hl(t,words){var e=esc(t);if(!words||!words.length)return e;
+  var re=new RegExp('('+words.map(function(w){return rx(esc(w))}).join('|')+')','gi');return e.replace(re,'<mark>$1</mark>')}
+ function norm(l){return l.toLowerCase().replace(/[:\s]+/g,' ').replace(/\s*\/\s*/g,'/').trim()}
+ function epOn(){return document.body.classList.contains('show-epon')}
+ function visible(){return SECS.filter(function(s){return s.olt.indexOf('EPON')!==0||epOn()})}
+ function collect(){
+  try{ if(typeof initEditableDocsSections==='function') initEditableDocsSections(); }catch(e){}
+  var all=[];
+  visible().forEach(function(s){
+    var sec=$(s.id); if(!sec) return;
+    sec.querySelectorAll('.docs-cmd-label').forEach(function(lbl){
+      var code=lbl.nextElementSibling; if(!code||!code.classList.contains('docs-code')) return;
+      var item=lbl.closest('.docs-cmd-item'); if(item&&item.style.display==='none') return;
+      all.push({sec:s.id,olt:s.olt,kind:s.kind,label:lbl.textContent.trim(),code:code.textContent.trim()});
+    });
+  });
+  return all;
+ }
+ function tokens(q){
+  return q.toLowerCase().replace(/c[\s\-_]*data/g,'cdata').replace(/v[\s\-_]*sol/g,'vsol').replace(/fh[\s\-_]*net/g,'fhnet')
+   .replace(/([a-z])(\d)/g,'$1 $2').replace(/(\d)([a-z])/g,'$1 $2').split(/[^a-z0-9]+/).filter(Boolean);
+ }
+ function analyze(q){
+  var t=tokens(q), strong=[],nums=[],kinds=[],gen=[],ign=[],kw=[];
+  var li=t.length-1;
+  t.forEach(function(x,idx){
+   if(NOISE[x])return;
+   if(idx===li&&!KIND[x]&&!STRONG[x]&&!NUM[x]&&!GEN[x]&&!IGN[x]&&!/^\d+$/.test(x)){      // still typing: first letters of an OLT / Installation / Troubleshoot
+    var hit=null,k;
+    for(k in STRONG){if(k.indexOf(x)===0){hit=['s',k];break}}
+    if(!hit)for(k in KIND){if(k.indexOf(x)===0){hit=['k',KIND[k]];break}}
+    if(!hit)for(k in GEN){if(k.indexOf(x)===0){hit=['g',k];break}}
+    if(hit){ if(hit[0]==='s')strong.push(hit[1]); else if(hit[0]==='k')kinds.push(hit[1]); else gen.push(hit[1]); return; }
+   }
+   if(KIND[x])kinds.push(KIND[x]); else if(STRONG[x])strong.push(x); else if(NUM[x])nums.push(x);
+   else if(GEN[x])gen.push(x); else if(IGN[x])ign.push(x); else kw.push(x);
+  });
+  var scope=strong.length>0||kinds.length>0;
+  if(!scope&&nums.length&&!kw.length&&(gen.length||ign.length)) scope=true;      // "8 port", "gpon 16"
+  if(!scope&&nums.length&&!kw.length&&nums.length===t.filter(function(x){return !NOISE[x]}).length) scope=false; // plain number = keyword
+  var r={scope:scope,strong:strong.concat(scope?nums:[]),kinds:kinds,gen:scope?gen:[],kw:kw};
+  if(!scope){r.kw=t.filter(function(x){return !NOISE[x]});r.strong=[];r.kinds=[];r.gen=[]}
+  else if(kw.length&&!strong.length&&!kinds.length){ // numbers only were scope: treat them as keywords instead
+   r.scope=false;r.kw=t.filter(function(x){return !NOISE[x]});r.strong=[];r.kinds=[];r.gen=[]}
+  return r;
+ }
+ function scopeSecs(a){
+  var kinds=a.kinds.filter(function(k,i,arr){return arr.indexOf(k)===i});
+  return visible().filter(function(s){
+   return a.strong.every(function(x){return s.w.indexOf(x)>-1}) && a.gen.every(function(x){return s.w.indexOf(x)>-1}) && (kinds.length!==1||kinds[0]===s.kind);
+  });
+ }
+ function itemsOf(secId,all){return all.filter(function(c){return c.sec===secId})}
+ function view(it,words){
+  return '<div class="gcs-code">'+hl(it.code,words)+'</div><div class="gcs-act"><button type="button" data-copy="1">📋 Copy</button><button type="button" data-go="'+it.sec+'" data-label="'+esc(it.label)+'">↗ Section-e jao</button></div>';
+ }
+ function secView(sec,items){
+  if(!items.length) return '<div class="gcs-info">Ei section-e kono command nei.</div>';
+  return '<div class="gcs-act" style="margin:8px 0 4px"><button type="button" data-copyall="1">📋 Copy all</button><button type="button" data-go="'+sec.id+'" data-label="">↗ Section-e jao</button></div>'
+   +items.map(function(it){return '<div class="gcs-cmd"><div class="gcs-cl">'+esc(it.label)+'</div><div class="gcs-code">'+esc(it.code)+'</div><div class="gcs-act"><button type="button" data-copy="1">📋 Copy</button></div></div>'}).join('');
+ }
+ function quick(){
+  var seen={},rows=[];
+  visible().forEach(function(s){ (seen[s.olt]=seen[s.olt]||[]).push(s); if(seen[s.olt].length===1) rows.push(s.olt); });
+  return '<div class="gcs-quick">'+rows.map(function(o){
+   return '<div class="gcs-qrow"><span class="gcs-qname">'+esc(o)+'</span>'+seen[o].map(function(s){return '<button type="button" class="gcs-chip" data-q="'+esc(s.q)+'">'+s.kind+'</button>'}).join('')+'</div>';
+  }).join('')+'</div>';
+ }
+ function render(){
+  var q=$('gcs-input').value.trim(), body=$('gcs-body'); groups=[];
+  if(!q){body.innerHTML='';return}
+  var a=analyze(q), all=collect(), html='';
+  if(a.scope&&!a.kw.length){                       // whole section(s)
+   var secs=scopeSecs(a);
+   if(!secs.length){body.innerHTML='<div class="gcs-info">Kono command paoa jayni.</div>';return}
+   var multi=secs.length>1;
+   groups.push({type:'s',secs:secs.map(function(s){return {sec:s,items:itemsOf(s.id,all)}})});
+   body.innerHTML='<div class="gcs-grp" data-g="0">'+(multi?'':'<div class="gcs-lbl">'+esc(secs[0].olt)+' · '+secs[0].kind+'<span class="gcs-cnt">'+groups[0].secs[0].items.length+' command</span></div>')
+    +(multi?'<div class="gcs-chips">'+secs.map(function(s,i){return '<button type="button" class="gcs-chip" data-g="0" data-i="'+i+'">'+esc(s.olt)+' <i>· '+s.kind+'</i></button>'}).join('')+'</div>':'')
+    +'<div class="gcs-view" id="gcs-v0">'+(multi?'':secView(secs[0],groups[0].secs[0].items))+'</div></div>';
+   return;
+  }
+  var allowed=a.scope?scopeSecs(a).map(function(s){return s.id}):null;
+  var words=a.scope?a.kw:q.toLowerCase().split(/\s+/).filter(Boolean);
+  var res=[];
+  all.forEach(function(c){
+   if(allowed&&allowed.indexOf(c.sec)<0) return;
+   var lab=c.label.toLowerCase(), hay=lab+' '+c.code.toLowerCase(), sc=0, lh=0;
+   words.forEach(function(w){ if(hay.indexOf(w)>-1){sc++; if(lab.indexOf(w)>-1)lh++;} });
+   if(sc) res.push({c:c,sc:sc,lh:lh});
+  });
+  var full=res.filter(function(r){return r.sc===words.length});
+  var partial=!full.length&&words.length>1;
+  var use=full.length?full:res;
+  var map={},order=[];
+  use.sort(function(x,y){return y.sc-x.sc||y.lh-x.lh}).forEach(function(r){
+   var k=norm(r.c.label); if(!map[k]){map[k]={label:r.c.label,items:[],sc:r.sc};order.push(k)} map[k].items.push(r.c);
+  });
+  groups=order.map(function(k){var g=map[k];g.type='c';g.words=words;return g});
+  if(!groups.length){body.innerHTML='<div class="gcs-info">Kono command paoa jayni.</div>';return}
+  body.innerHTML='<div class="gcs-info">'+groups.length+' ta command paoa gese'+(partial?' (kichu shobdo mile)':'')+'</div>'+groups.map(function(g,gi){
+   var multi=g.items.length>1;
+   return '<div class="gcs-grp" data-g="'+gi+'"><div class="gcs-lbl">'+hl(g.label,words)+(multi?'<span class="gcs-cnt">'+g.items.length+' OLT</span>':'')+'</div>'
+    +'<div class="gcs-chips">'+g.items.map(function(it,ii){return '<button type="button" class="gcs-chip'+(multi?'':' on')+'" data-g="'+gi+'" data-i="'+ii+'">'+esc(it.olt)+' <i>· '+it.kind+'</i></button>'}).join('')+'</div>'
+    +'<div class="gcs-view" id="gcs-v'+gi+'">'+(multi?'':view(g.items[0],words))+'</div></div>';
+  }).join('');
+ }
+ function pick(gi,ii){
+  var grp=document.querySelector('.gcs-grp[data-g="'+gi+'"]'), chip=grp.querySelector('.gcs-chip[data-i="'+ii+'"]');
+  var was=chip.classList.contains('on'), g=groups[gi], box=$('gcs-v'+gi);
+  grp.querySelectorAll('.gcs-chip').forEach(function(c){c.classList.remove('on')});
+  if(was){box.innerHTML='';return}
+  chip.classList.add('on');
+  box.innerHTML=g.type==='s'?secView(g.secs[ii].sec,g.secs[ii].items):view(g.items[ii],g.words);
+ }
+ function go(secId,label){
+  gcsClose();
+  if(!document.body.classList.contains('docs-mode')) switchToDocsTab(document.getElementById('nav-docs-group'));
+  showDocsContent(secId,null);
+  if(!label) return;
+  setTimeout(function(){
+    var sec=$(secId); if(!sec) return;
+    sec.querySelectorAll('.docs-cmd-label').forEach(function(l){
+      if(l.textContent.trim()===label){l.classList.add('open');l.scrollIntoView({block:'center',behavior:'smooth'})}
+    });
+  },120);
+ }
+ function copyText(txt,btn){
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).catch(function(){var t=document.createElement('textarea');t.value=txt;document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()});
+  var o=btn.textContent; btn.textContent='✔ Copied'; setTimeout(function(){btn.textContent=o},1200);
+ }
+ window.gcsOpen=function(){ $('gcs-ov').classList.add('open'); var i=$('gcs-input'); i.focus(); i.select(); render(); };
+ window.gcsClose=function(){ $('gcs-ov').classList.remove('open'); };
+ document.addEventListener('DOMContentLoaded',function(){
+  $('gcs-input').addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(render,120)});
+  $('gcs-body').addEventListener('click',function(e){
+    var qk=e.target.closest('[data-q]'); if(qk){$('gcs-input').value=qk.dataset.q;render();return}
+    var chip=e.target.closest('.gcs-chip'); if(chip){pick(+chip.dataset.g,+chip.dataset.i);return}
+    var ca=e.target.closest('[data-copyall]'); if(ca){
+      copyText(Array.prototype.map.call(ca.closest('.gcs-view').querySelectorAll('.gcs-cmd'),function(c){return c.querySelector('.gcs-cl').textContent+'\n'+c.querySelector('.gcs-code').textContent}).join('\n\n'),ca);return}
+    var cp=e.target.closest('[data-copy]'); if(cp){
+      var holder=cp.closest('.gcs-cmd')||cp.closest('.gcs-view'); copyText(holder.querySelector('.gcs-code').textContent,cp);return}
+    var g=e.target.closest('[data-go]'); if(g) go(g.dataset.go,g.dataset.label||'');
+  });
+  document.addEventListener('keydown',function(e){
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();gcsOpen()}
+    else if(e.key==='Escape'&&$('gcs-ov').classList.contains('open')) gcsClose();
+  });
+ });
+})();
+</script>
+<style id="gcs-style2">
+.gcs-page-wrap{margin-top:10px}
+.gcs-page-btn{width:100%}
+#olt-bts-buttons[style*="display: none"] + .gcs-page-wrap{display:none}
+</style>
+<style id="gcs-style3">
+.gcs-box,.gcs-box *{font-family:'Exo 2',sans-serif}
+.gcs-box input,.gcs-box button{font-family:'Exo 2',sans-serif}
+.gcs-box .gcs-code,.gcs-box .gcs-code *{font-family:'Space Mono',monospace}
+.gcs-lbl{font-weight:700;font-size:.95rem}
+.gcs-chip{font-weight:600}
+.gcs-code{font-size:.88rem;line-height:1.6}
+</style>
+<style id="gcs-style4">
+.gcs-quick{display:flex;flex-direction:column;gap:8px}
+.gcs-qrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid rgba(125,211,252,.2);background:rgba(255,255,255,.04);border-radius:12px;padding:9px 12px}
+.gcs-qname{font-weight:700;color:#7dd3fc;min-width:140px;font-size:.95rem}
+.gcs-cmd{margin-top:10px}
+.gcs-cl{font-weight:700;font-size:.95rem;color:#e2f3f8;border-left:4px solid #00ff9d;background:rgba(0,255,157,.08);padding:6px 10px;border-radius:0 6px 6px 0}
+.gcs-cmd .gcs-code{margin-top:6px}
+</style>
 </body>
 </html>
 </div>
